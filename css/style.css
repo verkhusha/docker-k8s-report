@@ -1,0 +1,106 @@
+body {
+  font-family: "Times New Roman", Times, serif;
+  margin: 0 auto;
+  max-width: 1200px;
+  padding: 10px 20px;
+  background: #fff;
+  color: #000;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.title {
+  flex: 1;
+  text-align: center;
+  font-size: 22px;
+}
+.title p { margin: 6px 0; }
+.title .student { font-size: 18px; margin-top: 18px; }
+
+.photo {
+  width: 120px;
+  height: 140px;
+  border: 2px solid #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+.photo img { width: 100%; height: 100%; object-fit: cover; }
+
+#sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 15px 0;
+}
+#sections a, #menu a {
+  border: 1px solid #000;
+  border-radius: 8px;
+  padding: 6px 12px;
+  text-decoration: none;
+  color: #000;
+  font-weight: bold;
+  font-size: 14px;
+  background: #fff;
+}
+#sections a.active, #menu a.active { background: #dde6f5; }
+#sections a:hover, #menu a:hover { background: #eee; }
+#sections a.cert { margin-left: auto; }
+
+.main { display: flex; gap: 12px; align-items: flex-start; }
+#menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 170px;
+  flex-shrink: 0;
+}
+#menu a.disabled { color: #999; border-color: #bbb; pointer-events: none; }
+
+#content {
+  flex: 1;
+  border: 1px solid #000;
+  min-height: 500px;
+  padding: 10px 20px;
+  overflow-x: auto;
+}
+#content h2 { font-size: 20px; margin-top: 5px; }
+#content h3 { font-size: 17px; margin-bottom: 5px; }
+
+pre {
+  background: #f4f4f4;
+  border: 1px solid #ccc;
+  padding: 8px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+  overflow-x: auto;
+  white-space: pre;
+}
+.filename {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+  font-weight: bold;
+  margin: 10px 0 2px;
+}
+.shot { margin: 10px 0; }
+.shot img { max-width: 100%; border: 1px solid #999; }
+.shot .caption { font-size: 14px; font-style: italic; }
+.noshot {
+  border: 1px dashed #999;
+  color: #777;
+  padding: 25px;
+  text-align: center;
+  font-size: 14px;
+}
+
+footer {
+  margin-top: 15px;
+  font-size: 13px;
+  text-align: center;
+  color: #555;
+}
+code { font-family: Consolas, "Courier New", monospace; font-size: 13px; background: #f4f4f4; padding: 0 3px; }
