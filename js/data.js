@@ -963,19 +963,31 @@ const SECTIONS = [
       "code": "FROM node:14-alpine\n\nWORKDIR /app\n\nCOPY package.json .\n\nRUN npm install\n\nCOPY . .\n\nEXPOSE 8080\n\nCMD [ \"node\", \"app.js\" ]"
      }
     ],
-    "commands": "cd 01-starting-setup\neval $(minikube docker-env)          # образи збираю прямо в minikube\ndocker build -t kub-first-app:1 .\nkubectl create deployment first-app --image=kub-first-app:1\nkubectl get deployments,pods\nkubectl expose deployment first-app --type=LoadBalancer --port=8080\nminikube service first-app\nkubectl scale deployment/first-app --replicas=3\ndocker build -t kub-first-app:2 .\nkubectl set image deployment/first-app kub-first-app=kub-first-app:2\nkubectl rollout status deployment/first-app\nkubectl rollout undo deployment/first-app\nkubectl rollout history deployment/first-app",
+    "commands": "cd 01-starting-setup\ndocker build -t kub-first-app:1 .\nminikube image load kub-first-app:1\nkubectl create deployment first-app --image=kub-first-app:1\nkubectl get deployments,pods\nkubectl expose deployment first-app --type=LoadBalancer --port=8080\nminikube service first-app --url\nkubectl scale deployment/first-app --replicas=3\ndocker build -t kub-first-app:2 .\nminikube image load kub-first-app:2\nkubectl set image deployment/first-app kub-first-app=kub-first-app:2\nkubectl rollout status deployment/first-app\nkubectl rollout undo deployment/first-app\nkubectl rollout history deployment/first-app",
     "screenshots": [
      {
+      "src": "img/s12/p1-build.png",
+      "caption": "Збірка образу і minikube image load"
+     },
+     {
       "src": "img/s12/p1-get.png",
-      "caption": "kubectl get deployments, pods"
+      "caption": "kubectl create deployment / expose, get deployments, pods, services"
      },
      {
       "src": "img/s12/p1-browser.png",
-      "caption": "Застосунок через minikube service"
+      "caption": "Застосунок через minikube service --url"
+     },
+     {
+      "src": "img/s12/p1-error.png",
+      "caption": "Після /error контейнер падає"
      },
      {
       "src": "img/s12/p1-scale.png",
-      "caption": "3 репліки після scale"
+      "caption": "RESTARTS 2: Kubernetes перезапустив под; 3 репліки після scale"
+     },
+     {
+      "src": "img/s12/p1-rollout.png",
+      "caption": "set image, rollout status, history, undo"
      }
     ],
     "conclusion": "Deployment стежить за подами: якщо под впаде (/error), Kubernetes його перезапустить. Service дає постійну адресу, бо IP подів міняються."
@@ -1004,15 +1016,19 @@ const SECTIONS = [
       "code": "apiVersion: v1\nkind: Service\nmetadata:\n  name: backend\nspec:\n  selector: \n    app: second-app\n  ports:\n    - protocol: 'TCP'\n      port: 80\n      targetPort: 8080\n    # - protocol: 'TCP'\n    #   port: 443\n    #   targetPort: 443\n  type: LoadBalancer"
      }
     ],
-    "commands": "kubectl delete deployment first-app; kubectl delete service first-app\ncd 02-declarative-approach-basics\neval $(minikube docker-env); docker build -t kub-first-app:2 .\nkubectl apply -f deployment.yaml -f service.yaml\nminikube service backend\nkubectl delete -f deployment.yaml -f service.yaml",
+    "commands": "kubectl delete deployment first-app; kubectl delete service first-app\ncd 02-declarative-approach-basics\ndocker build -t kub-first-app:2 .\nminikube image load kub-first-app:2\nkubectl apply -f deployment.yaml -f service.yaml\nminikube service backend --url\nkubectl delete -f deployment.yaml -f service.yaml",
     "screenshots": [
      {
       "src": "img/s12/p2-apply.png",
-      "caption": "kubectl apply"
+      "caption": "kubectl apply -f deployment.yaml -f service.yaml"
      },
      {
       "src": "img/s12/p2-browser.png",
       "caption": "Застосунок у браузері"
+     },
+     {
+      "src": "img/s12/p2-merged.png",
+      "caption": "Все в одному master-deployment.yaml"
      }
     ],
     "conclusion": "Перевага YAML: конфігурацію видно і її можна тримати в git. Зміни роблю у файлі і ще раз kubectl apply."
@@ -1045,7 +1061,7 @@ const SECTIONS = [
     "screenshots": [
      {
       "src": "img/s12/p3-pods.png",
-      "caption": "kubectl get pods / describe: liveness probe"
+      "caption": "Вибір і видалення за міткою group=example, liveness probe в describe"
      }
     ],
     "conclusion": "Selector у deployment і service визначає, які поди їм належать. Liveness probe кожні 10 с робить GET / і перезапускає контейнер, якщо він не відповідає."
@@ -1088,11 +1104,11 @@ const SECTIONS = [
       "code": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: story-deployment\nspec: \n  replicas: 1\n  selector:\n    matchLabels:\n      app: story\n  template:\n    metadata:\n      labels:\n        app: story\n    spec:\n      containers:\n        - name: story\n          image: kub-data-demo:latest\n          imagePullPolicy: Never"
      }
     ],
-    "commands": "cd 02-deployment-and-service\neval $(minikube docker-env); docker build -t kub-data-demo:latest .\nkubectl apply -f service.yaml -f deployment.yaml\nminikube service story-service\n# POST /story {\"text\":\"...\"}  GET /story",
+    "commands": "cd 02-deployment-and-service\ndocker build -t kub-data-demo:latest .\nminikube image load kub-data-demo:latest\nkubectl apply -f service.yaml -f deployment.yaml\nURL=$(minikube service story-service --url)\ncurl -X POST $URL/story -H \"Content-Type: application/json\" -d '{\"text\":\"Hello\"}'; echo\ncurl $URL/story; echo\nkubectl delete pod -l app=story",
     "screenshots": [
      {
       "src": "img/s13/p1-postman.png",
-      "caption": "POST і GET /story"
+      "caption": "POST і GET /story; після видалення пода текст зник"
      }
     ],
     "conclusion": "Без томів після перезапуску контейнера (наприклад через /error) текст пропадає."
@@ -1121,11 +1137,11 @@ const SECTIONS = [
       "code": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: story-deployment\nspec: \n  replicas: 2\n  selector:\n    matchLabels:\n      app: story\n  template:\n    metadata:\n      labels:\n        app: story\n    spec:\n      containers:\n        - name: story\n          image: kub-data-demo:1\n          imagePullPolicy: Never\n          volumeMounts:\n            - mountPath: /app/story\n              name: story-volume\n      volumes:\n        - name: story-volume\n          hostPath:\n            path: /data\n            type: DirectoryOrCreate"
      }
     ],
-    "commands": "cd 04-hostpath\neval $(minikube docker-env); docker build -t kub-data-demo:1 .\nkubectl apply -f deployment.yaml\nminikube service story-service",
+    "commands": "cd 04-hostpath\ndocker build -t kub-data-demo:1 .\nminikube image load kub-data-demo:1\nkubectl apply -f deployment.yaml\nminikube service story-service --url",
     "screenshots": [
      {
       "src": "img/s13/p2-story.png",
-      "caption": "Дані після перезапуску контейнера"
+      "caption": "hostPath: після /error (RESTARTS 1) текст на місці"
      }
     ],
     "conclusion": "emptyDir живе стільки, скільки под, і не спільний для кількох реплік. hostPath — папка на вузлі, спільна для подів на цьому вузлі."
@@ -1159,6 +1175,10 @@ const SECTIONS = [
      {
       "src": "img/s13/p3-pv.png",
       "caption": "kubectl get pv,pvc: статус Bound"
+     },
+     {
+      "src": "img/s13/p3-story.png",
+      "caption": "Запис і читання через PVC"
      }
     ],
     "conclusion": "PV — це сам том (тут hostPath в minikube), PVC — запит поду на том. Под не залежить від того, де фізично лежать дані."
@@ -1187,11 +1207,15 @@ const SECTIONS = [
       "code": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: story-deployment\nspec: \n  replicas: 2\n  selector:\n    matchLabels:\n      app: story\n  template:\n    metadata:\n      labels:\n        app: story\n    spec:\n      containers:\n        - name: story\n          image: kub-data-demo:2\n          imagePullPolicy: Never\n          env:\n            - name: STORY_FOLDER\n              # value: 'story'\n              valueFrom: \n                configMapKeyRef:\n                  name: data-store-env\n                  key: folder\n          volumeMounts:\n            - mountPath: /app/story\n              name: story-volume\n      volumes:\n        - name: story-volume\n          # emptyDir: {}\n          persistentVolumeClaim:\n            claimName: host-pvc"
      }
     ],
-    "commands": "cd 07-finished\neval $(minikube docker-env); docker build -t kub-data-demo:2 .\nkubectl apply -f environment.yaml -f deployment.yaml\nkubectl get configmap",
+    "commands": "cd 07-finished\ndocker build -t kub-data-demo:2 .\nminikube image load kub-data-demo:2\nkubectl apply -f environment.yaml -f deployment.yaml\nkubectl get configmap",
     "screenshots": [
      {
       "src": "img/s13/p4-configmap.png",
-      "caption": "kubectl get configmap і робота застосунку"
+      "caption": "kubectl get / describe configmap"
+     },
+     {
+      "src": "img/s13/p4-story.png",
+      "caption": "Застосунок з папкою з ConfigMap, дані з тому збереглись"
      }
     ],
     "conclusion": "ConfigMap дозволяє міняти налаштування без перезбірки образу."
@@ -1234,7 +1258,7 @@ const SECTIONS = [
       "code": "apiVersion: v1\nkind: Service\nmetadata:\n  name: users-service\nspec:\n  selector:\n    app: users\n  type: LoadBalancer\n  ports:\n    - protocol: TCP\n      port: 8080\n      targetPort: 8080"
      }
     ],
-    "commands": "cd 01-starting-setup && docker compose up -d --build && docker compose down\ncd ../02-dummy-user-service/users-api\neval $(minikube docker-env); docker build -t kub-demo-users:latest .\ncd ../kubernetes\nkubectl apply -f users-service.yaml -f users-deployment.yaml\nminikube service users-service\n# POST /signup, POST /login",
+    "commands": "cd 01-starting-setup && docker compose up -d --build && docker compose down\ncd ../02-dummy-user-service/users-api\ndocker build -t kub-demo-users:latest .\nminikube image load kub-demo-users:latest\ncd ../kubernetes\nkubectl apply -f users-service.yaml -f users-deployment.yaml\nminikube service users-service --url\n# POST /signup, POST /login",
     "screenshots": [
      {
       "src": "img/s14/p1-login.png",
@@ -1259,7 +1283,7 @@ const SECTIONS = [
       "code": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: users-deployment\nspec:\n  replicas: 1\n  selector: \n    matchLabels:\n      app: users\n  template:\n    metadata:\n      labels:\n        app: users\n    spec:\n      containers:\n        - name: users\n          image: kub-demo-users:latest\n          imagePullPolicy: Never\n          env:\n            - name: AUTH_ADDRESS\n              value: localhost\n        - name: auth\n          image: kub-demo-auth:latest\n          imagePullPolicy: Never"
      }
     ],
-    "commands": "cd 03-pod-internal\neval $(minikube docker-env)\ndocker build -t kub-demo-auth:latest auth-api\ndocker build -t kub-demo-users:latest users-api\nkubectl apply -f kubernetes/users-deployment.yaml",
+    "commands": "cd 03-pod-internal\ndocker build -t kub-demo-auth:latest auth-api\nminikube image load kub-demo-auth:latest\ndocker build -t kub-demo-users:latest users-api\nminikube image load kub-demo-users:latest\nkubectl apply -f kubernetes/users-deployment.yaml",
     "screenshots": [
      {
       "src": "img/s14/p2-pod.png",
@@ -1296,7 +1320,7 @@ const SECTIONS = [
       "code": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: tasks-deployment\nspec:\n  replicas: 1\n  selector: \n    matchLabels:\n      app: tasks\n  template:\n    metadata:\n      labels:\n        app: tasks\n    spec:\n      containers:\n        - name: tasks\n          image: kub-demo-tasks:latest\n          imagePullPolicy: Never\n          env:\n            - name: AUTH_ADDRESS\n              # value: \"10.99.104.252\"\n              value: \"auth-service.default\"\n            - name: TASKS_FOLDER\n              value: tasks"
      }
     ],
-    "commands": "cd 05-all-services-connected\neval $(minikube docker-env)\ndocker build -t kub-demo-auth:latest auth-api\ndocker build -t kub-demo-users:latest users-api\ndocker build -t kub-demo-tasks:latest tasks-api\nkubectl apply -f kubernetes/\nminikube service tasks-service\n# GET /tasks з заголовком Authorization: Bearer abc",
+    "commands": "cd 05-all-services-connected\ndocker build -t kub-demo-auth:latest auth-api\nminikube image load kub-demo-auth:latest\ndocker build -t kub-demo-users:latest users-api\nminikube image load kub-demo-users:latest\ndocker build -t kub-demo-tasks:latest tasks-api\nminikube image load kub-demo-tasks:latest\nkubectl apply -f kubernetes/\nT=$(minikube service tasks-service --url)\ncurl -X POST $T/tasks -H \"Content-Type: application/json\" -H \"Authorization: Bearer abc\" -d '{\"title\":\"Learn K8s\",\"text\":\"Networking\"}'; echo\ncurl $T/tasks -H \"Authorization: Bearer abc\"; echo",
     "screenshots": [
      {
       "src": "img/s14/p3-services.png",
@@ -1307,7 +1331,7 @@ const SECTIONS = [
       "caption": "GET /tasks"
      }
     ],
-    "conclusion": "Kubernetes створює змінні типу AUTH_SERVICE_SERVICE_HOST, але зручніше DNS: auth-service.default (ім'я сервісу.namespace). auth-service має тип ClusterIP — ззовні недоступний."
+    "conclusion": "Kubernetes створює змінні типу AUTH_SERVICE_SERVICE_HOST, але зручніше DNS: auth-service.default (ім'я сервісу.namespace). auth-service має тип ClusterIP — ззовні недоступний. В архіві курсу не було папки tasks/ для файлу задач (zip не зберігає порожні папки), тому спочатку tasks-api не міг зберегти задачу — додав папку tasks з порожнім tasks.txt і перезібрав образ."
    },
    {
     "title": "Frontend і reverse proxy",
@@ -1337,7 +1361,7 @@ const SECTIONS = [
       "code": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: frontend-deployment\nspec:\n  replicas: 1\n  selector: \n    matchLabels:\n      app: frontend\n  template:\n    metadata:\n      labels:\n        app: frontend\n    spec:\n      containers:\n        - name: frontend\n          image: kub-demo-frontend:latest\n          imagePullPolicy: Never"
      }
     ],
-    "commands": "cd 07-finished\neval $(minikube docker-env)\ndocker build -t kub-demo-frontend:latest frontend\nkubectl apply -f kubernetes/\nminikube service frontend-service",
+    "commands": "cd 07-finished\ndocker build -t kub-demo-frontend:latest frontend\nminikube image load kub-demo-frontend:latest\nkubectl apply -f kubernetes/\nminikube service frontend-service",
     "screenshots": [
      {
       "src": "img/s14/p4-browser.png",
@@ -1468,19 +1492,23 @@ const SECTIONS = [
       "code": "# локальна перевірка без MongoDB Atlas: своя база в контейнері\nversion: \"3\"\nservices:\n  mongodb:\n    image: 'mongo:5'\n  auth:\n    build: ./auth-api\n    ports:\n      - '8000:3000'\n    environment:\n      TOKEN_KEY: 'shouldbeverysecure'\n  users:\n    build: ./users-api\n    ports:\n      - '8080:3000'\n    environment:\n      MONGODB_CONNECTION_URI: 'mongodb://mongodb:27017/users'\n      AUTH_API_ADDRESS: 'auth:3000'\n    depends_on:\n      - mongodb\n  tasks:\n    build: ./tasks-api\n    ports:\n      - '3000:3000'\n    environment:\n      MONGODB_CONNECTION_URI: 'mongodb://mongodb:27017/users'\n      AUTH_API_ADDRESS: 'auth:3000'\n    depends_on:\n      - mongodb\n"
      }
     ],
-    "commands": "cd p4-local-minikube\neval $(minikube docker-env)\ndocker build -t kub-dep-auth:1 auth-api\ndocker build -t kub-dep-users:1 users-api\ndocker build -t kub-dep-tasks:1 tasks-api\nkubectl apply -f kubernetes/\nkubectl get pods,svc,pv,pvc\nminikube service users-service --url\nminikube service tasks-service --url\n# POST /signup, POST /login -> token -> GET /tasks з Authorization: Bearer <token>",
+    "commands": "cd p4-local-minikube\ndocker build -t kub-dep-auth:1 auth-api\ndocker build -t kub-dep-users:1 users-api\ndocker build -t kub-dep-tasks:1 tasks-api\nminikube image load kub-dep-auth:1\nminikube image load kub-dep-users:1\nminikube image load kub-dep-tasks:1\nkubectl apply -f kubernetes/\nkubectl get pods,svc,pv,pvc\nU=$(minikube service users-service --url)\nT=$(minikube service tasks-service --url)\ncurl -X POST $U/signup -H \"Content-Type: application/json\" -d '{\"email\":\"vlad@test.com\",\"password\":\"testers123\"}'\nTOKEN=$(curl -s -X POST $U/login -H \"Content-Type: application/json\" -d '{\"email\":\"vlad@test.com\",\"password\":\"testers123\"}' | sed -E 's/.*\"token\":\"([^\"]+)\".*/\\1/')\ncurl -X POST $T/tasks -H \"Content-Type: application/json\" -H \"Authorization: Bearer $TOKEN\" -d '{\"title\":\"Finish course\",\"text\":\"Deployed to minikube\"}'\ncurl $T/tasks -H \"Authorization: Bearer $TOKEN\"\ncurl $U/logs\nkubectl delete -f kubernetes/",
     "screenshots": [
      {
+      "src": "img/s15/p4-build.png",
+      "caption": "Збірка трьох образів"
+     },
+     {
       "src": "img/s15/p4-get.png",
-      "caption": "kubectl get pods,svc,pv,pvc"
+      "caption": "kubectl apply і get pods,svc,pv,pvc: PV/PVC Bound"
      },
      {
       "src": "img/s15/p4-signup.png",
-      "caption": "POST /signup і /login"
+      "caption": "POST /signup і /login, JWT токен"
      },
      {
       "src": "img/s15/p4-tasks.png",
-      "caption": "POST і GET /tasks з токеном"
+      "caption": "POST і GET /tasks з токеном, журнал /logs з постійного тому"
      }
     ],
     "conclusion": "Конфігурація майже та сама, що для EKS. Змінились тільки те, що залежить від AWS: сховище (EFS -> hostPath), база (Atlas -> mongo в кластері) і звідки беруться образи."

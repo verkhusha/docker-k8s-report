@@ -392,19 +392,20 @@ add(12, 'p1-imperative', 'Імперативний підхід',
  [('01-starting-setup','застосунок і Dockerfile')],
  ['01-starting-setup/app.js','01-starting-setup/Dockerfile'],
  '''cd 01-starting-setup
-eval $(minikube docker-env)          # образи збираю прямо в minikube
 docker build -t kub-first-app:1 .
+minikube image load kub-first-app:1
 kubectl create deployment first-app --image=kub-first-app:1
 kubectl get deployments,pods
 kubectl expose deployment first-app --type=LoadBalancer --port=8080
-minikube service first-app
+minikube service first-app --url
 kubectl scale deployment/first-app --replicas=3
 docker build -t kub-first-app:2 .
+minikube image load kub-first-app:2
 kubectl set image deployment/first-app kub-first-app=kub-first-app:2
 kubectl rollout status deployment/first-app
 kubectl rollout undo deployment/first-app
 kubectl rollout history deployment/first-app''',
- [('p1-get.png','kubectl get deployments, pods'),('p1-browser.png','Застосунок через minikube service'),('p1-scale.png','3 репліки після scale')],
+ [('p1-build.png','Збірка образу і minikube image load'),('p1-get.png','kubectl create deployment / expose, get deployments, pods, services'),('p1-browser.png','Застосунок через minikube service --url'),('p1-error.png','Після /error контейнер падає'),('p1-scale.png','RESTARTS 2: Kubernetes перезапустив под; 3 репліки після scale'),('p1-rollout.png','set image, rollout status, history, undo')],
  'Deployment стежить за подами: якщо под впаде (/error), Kubernetes його перезапустить. Service дає постійну адресу, бо IP подів міняються.')
 
 add(12, 'p2-declarative', 'Декларативний підхід (YAML)',
@@ -413,11 +414,12 @@ add(12, 'p2-declarative', 'Декларативний підхід (YAML)',
  ['02-declarative-approach-basics/deployment.yaml','02-declarative-approach-basics/service.yaml'],
  '''kubectl delete deployment first-app; kubectl delete service first-app
 cd 02-declarative-approach-basics
-eval $(minikube docker-env); docker build -t kub-first-app:2 .
+docker build -t kub-first-app:2 .
+minikube image load kub-first-app:2
 kubectl apply -f deployment.yaml -f service.yaml
-minikube service backend
+minikube service backend --url
 kubectl delete -f deployment.yaml -f service.yaml''',
- [('p2-apply.png','kubectl apply'),('p2-browser.png','Застосунок у браузері')],
+ [('p2-apply.png','kubectl apply -f deployment.yaml -f service.yaml'),('p2-browser.png','Застосунок у браузері'),('p2-merged.png','Все в одному master-deployment.yaml')],
  'Перевага YAML: конфігурацію видно і її можна тримати в git. Зміни роблю у файлі і ще раз kubectl apply.')
 
 add(12, 'p3-labels-selectors', 'Labels, selectors і liveness probe',
@@ -428,7 +430,7 @@ add(12, 'p3-labels-selectors', 'Labels, selectors і liveness probe',
 kubectl apply -f deployment.yaml -f service.yaml
 kubectl get pods
 kubectl delete deployments,services -l group=example''',
- [('p3-pods.png','kubectl get pods / describe: liveness probe')],
+ [('p3-pods.png','Вибір і видалення за міткою group=example, liveness probe в describe')],
  'Selector у deployment і service визначає, які поди їм належать. Liveness probe кожні 10 с робить GET / і перезапускає контейнер, якщо він не відповідає.')
 
 # ---------- 13 ----------
@@ -437,11 +439,14 @@ add(13, 'p1-deployment-service', 'Застосунок story у Kubernetes',
  [('01-starting-setup','застосунок, docker-compose.yaml'),('02-deployment-and-service','deployment і service')],
  ['02-deployment-and-service/app.js','02-deployment-and-service/deployment.yaml'],
  '''cd 02-deployment-and-service
-eval $(minikube docker-env); docker build -t kub-data-demo:latest .
+docker build -t kub-data-demo:latest .
+minikube image load kub-data-demo:latest
 kubectl apply -f service.yaml -f deployment.yaml
-minikube service story-service
-# POST /story {"text":"..."}  GET /story''',
- [('p1-postman.png','POST і GET /story')],
+URL=$(minikube service story-service --url)
+curl -X POST $URL/story -H "Content-Type: application/json" -d '{"text":"Hello"}'; echo
+curl $URL/story; echo
+kubectl delete pod -l app=story''',
+ [('p1-postman.png','POST і GET /story; після видалення пода текст зник')],
  'Без томів після перезапуску контейнера (наприклад через /error) текст пропадає.')
 
 add(13, 'p2-emptydir-hostpath', 'emptyDir і hostPath',
@@ -449,10 +454,11 @@ add(13, 'p2-emptydir-hostpath', 'emptyDir і hostPath',
  [('03-first-volume','emptyDir'),('04-hostpath','hostPath')],
  ['03-first-volume/deployment.yaml','04-hostpath/deployment.yaml'],
  '''cd 04-hostpath
-eval $(minikube docker-env); docker build -t kub-data-demo:1 .
+docker build -t kub-data-demo:1 .
+minikube image load kub-data-demo:1
 kubectl apply -f deployment.yaml
-minikube service story-service''',
- [('p2-story.png','Дані після перезапуску контейнера')],
+minikube service story-service --url''',
+ [('p2-story.png','hostPath: після /error (RESTARTS 1) текст на місці')],
  'emptyDir живе стільки, скільки под, і не спільний для кількох реплік. hostPath — папка на вузлі, спільна для подів на цьому вузлі.')
 
 add(13, 'p3-pv-pvc', 'Persistent Volume і Persistent Volume Claim',
@@ -463,7 +469,7 @@ add(13, 'p3-pv-pvc', 'Persistent Volume і Persistent Volume Claim',
 kubectl get sc
 kubectl apply -f host-pv.yaml -f host-pvc.yaml -f deployment.yaml
 kubectl get pv,pvc''',
- [('p3-pv.png','kubectl get pv,pvc: статус Bound')],
+ [('p3-pv.png','kubectl get pv,pvc: статус Bound'),('p3-story.png','Запис і читання через PVC')],
  'PV — це сам том (тут hostPath в minikube), PVC — запит поду на том. Под не залежить від того, де фізично лежать дані.')
 
 add(13, 'p4-env-configmap', 'Змінні оточення і ConfigMap',
@@ -471,10 +477,11 @@ add(13, 'p4-env-configmap', 'Змінні оточення і ConfigMap',
  [('06-env','змінна STORY_FOLDER'),('07-finished','ConfigMap data-store-env')],
  ['07-finished/environment.yaml','07-finished/deployment.yaml'],
  '''cd 07-finished
-eval $(minikube docker-env); docker build -t kub-data-demo:2 .
+docker build -t kub-data-demo:2 .
+minikube image load kub-data-demo:2
 kubectl apply -f environment.yaml -f deployment.yaml
 kubectl get configmap''',
- [('p4-configmap.png','kubectl get configmap і робота застосунку')],
+ [('p4-configmap.png','kubectl get / describe configmap'),('p4-story.png','Застосунок з папкою з ConfigMap, дані з тому збереглись')],
  'ConfigMap дозволяє міняти налаштування без перезбірки образу.')
 
 # ---------- 14 ----------
@@ -484,10 +491,11 @@ add(14, 'p1-users-service', 'Users API у кластері',
  ['02-dummy-user-service/kubernetes/users-deployment.yaml','02-dummy-user-service/kubernetes/users-service.yaml'],
  '''cd 01-starting-setup && docker compose up -d --build && docker compose down
 cd ../02-dummy-user-service/users-api
-eval $(minikube docker-env); docker build -t kub-demo-users:latest .
+docker build -t kub-demo-users:latest .
+minikube image load kub-demo-users:latest
 cd ../kubernetes
 kubectl apply -f users-service.yaml -f users-deployment.yaml
-minikube service users-service
+minikube service users-service --url
 # POST /signup, POST /login''',
  [('p1-login.png','POST /login до users-service')],
  'Спочатку перевірив все через docker compose, потім переніс users у кластер.')
@@ -497,9 +505,10 @@ add(14, 'p2-pod-internal', 'Два контейнери в одному поді
  [('03-pod-internal','AUTH_ADDRESS=localhost')],
  ['03-pod-internal/kubernetes/users-deployment.yaml'],
  '''cd 03-pod-internal
-eval $(minikube docker-env)
 docker build -t kub-demo-auth:latest auth-api
+minikube image load kub-demo-auth:latest
 docker build -t kub-demo-users:latest users-api
+minikube image load kub-demo-users:latest
 kubectl apply -f kubernetes/users-deployment.yaml''',
  [('p2-pod.png','kubectl get pods: под 2/2 контейнери')],
  'Контейнери одного поду ділять мережу, тому адреса — localhost.')
@@ -509,23 +518,26 @@ add(14, 'p3-dns-names', 'Зв\'язок між подами через Service �
  [('04-automatic-domain-names','auth-service.default'),('05-all-services-connected','підключено tasks')],
  ['05-all-services-connected/kubernetes/users-deployment.yaml','05-all-services-connected/kubernetes/auth-service.yaml','05-all-services-connected/kubernetes/tasks-deployment.yaml'],
  '''cd 05-all-services-connected
-eval $(minikube docker-env)
 docker build -t kub-demo-auth:latest auth-api
+minikube image load kub-demo-auth:latest
 docker build -t kub-demo-users:latest users-api
+minikube image load kub-demo-users:latest
 docker build -t kub-demo-tasks:latest tasks-api
+minikube image load kub-demo-tasks:latest
 kubectl apply -f kubernetes/
-minikube service tasks-service
-# GET /tasks з заголовком Authorization: Bearer abc''',
+T=$(minikube service tasks-service --url)
+curl -X POST $T/tasks -H "Content-Type: application/json" -H "Authorization: Bearer abc" -d '{"title":"Learn K8s","text":"Networking"}'; echo
+curl $T/tasks -H "Authorization: Bearer abc"; echo''',
  [('p3-services.png','kubectl get services'),('p3-tasks.png','GET /tasks')],
- 'Kubernetes створює змінні типу AUTH_SERVICE_SERVICE_HOST, але зручніше DNS: auth-service.default (ім\'я сервісу.namespace). auth-service має тип ClusterIP — ззовні недоступний.')
+ 'Kubernetes створює змінні типу AUTH_SERVICE_SERVICE_HOST, але зручніше DNS: auth-service.default (ім\'я сервісу.namespace). auth-service має тип ClusterIP — ззовні недоступний. В архіві курсу не було папки tasks/ для файлу задач (zip не зберігає порожні папки), тому спочатку tasks-api не міг зберегти задачу — додав папку tasks з порожнім tasks.txt і перезібрав образ.')
 
 add(14, 'p4-frontend', 'Frontend і reverse proxy',
  'React frontend у кластері, nginx перенаправляє /api на tasks-service.',
  [('06-added-frontend','frontend'),('07-finished','frontend-deployment, frontend-service, nginx.conf з proxy_pass')],
  ['07-finished/frontend/conf/nginx.conf','07-finished/frontend/Dockerfile','07-finished/kubernetes/frontend-deployment.yaml'],
  '''cd 07-finished
-eval $(minikube docker-env)
 docker build -t kub-demo-frontend:latest frontend
+minikube image load kub-demo-frontend:latest
 kubectl apply -f kubernetes/
 minikube service frontend-service''',
  [('p4-browser.png','Frontend з задачами в браузері'),('p4-pods.png','kubectl get pods,services')],
@@ -555,14 +567,21 @@ add(15, 'p4-local-minikube', 'Локальний деплой у minikube зам
  [('.','копія 06-finished з моїми змінами: kubernetes/mongodb.yaml, users.yaml без EFS, imagePullPolicy: Never, локальна база в docker-compose.yaml')],
  ['kubernetes/mongodb.yaml','kubernetes/users.yaml','kubernetes/tasks.yaml','docker-compose.yaml'],
  '''cd p4-local-minikube
-eval $(minikube docker-env)
 docker build -t kub-dep-auth:1 auth-api
 docker build -t kub-dep-users:1 users-api
 docker build -t kub-dep-tasks:1 tasks-api
+minikube image load kub-dep-auth:1
+minikube image load kub-dep-users:1
+minikube image load kub-dep-tasks:1
 kubectl apply -f kubernetes/
 kubectl get pods,svc,pv,pvc
-minikube service users-service --url
-minikube service tasks-service --url
-# POST /signup, POST /login -> token -> GET /tasks з Authorization: Bearer <token>''',
- [('p4-get.png','kubectl get pods,svc,pv,pvc'),('p4-signup.png','POST /signup і /login'),('p4-tasks.png','POST і GET /tasks з токеном')],
+U=$(minikube service users-service --url)
+T=$(minikube service tasks-service --url)
+curl -X POST $U/signup -H "Content-Type: application/json" -d '{"email":"vlad@test.com","password":"testers123"}'
+TOKEN=$(curl -s -X POST $U/login -H "Content-Type: application/json" -d '{"email":"vlad@test.com","password":"testers123"}' | sed -E 's/.*"token":"([^"]+)".*/\\1/')
+curl -X POST $T/tasks -H "Content-Type: application/json" -H "Authorization: Bearer $TOKEN" -d '{"title":"Finish course","text":"Deployed to minikube"}'
+curl $T/tasks -H "Authorization: Bearer $TOKEN"
+curl $U/logs
+kubectl delete -f kubernetes/''',
+ [('p4-build.png','Збірка трьох образів'),('p4-get.png','kubectl apply і get pods,svc,pv,pvc: PV/PVC Bound'),('p4-signup.png','POST /signup і /login, JWT токен'),('p4-tasks.png','POST і GET /tasks з токеном, журнал /logs з постійного тому')],
  'Конфігурація майже та сама, що для EKS. Змінились тільки те, що залежить від AWS: сховище (EFS -> hostPath), база (Atlas -> mongo в кластері) і звідки беруться образи.')
