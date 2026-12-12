@@ -513,7 +513,7 @@ const SECTIONS = [
     "files": [
      {
       "name": "02-finished/docker-compose.yaml",
-      "code": "version: \"3.8\"\nservices:\n  mongodb:\n    image: 'mongo'\n    volumes: \n      - data:/data/db\n    # environment: \n    #   MONGO_INITDB_ROOT_USERNAME: max\n    #   MONGO_INITDB_ROOT_PASSWORD: secret\n      # - MONGO_INITDB_ROOT_USERNAME=max\n    env_file: \n      - ./env/mongo.env\n  backend:\n    build: ./backend\n    # build:\n    #   context: ./backend\n    #   dockerfile: Dockerfile\n    #   args:\n    #     some-arg: 1\n    ports:\n      - '80:80'\n    volumes: \n      - logs:/app/logs\n      - ./backend:/app\n      - /app/node_modules\n    env_file: \n      - ./env/backend.env\n    depends_on:\n      - mongodb\n  frontend:\n    build: ./frontend\n    ports: \n      - '3000:3000'\n    volumes: \n      - ./frontend/src:/app/src\n    stdin_open: true\n    tty: true\n    depends_on: \n      - backend\n\nvolumes: \n  data:\n  logs:\n"
+      "code": "version: \"3.8\"\nservices:\n  mongodb:\n    image: 'mongo:5' # версія 5, бо mongoose 5 у backend\n    volumes: \n      - data:/data/db\n    # environment: \n    #   MONGO_INITDB_ROOT_USERNAME: max\n    #   MONGO_INITDB_ROOT_PASSWORD: secret\n      # - MONGO_INITDB_ROOT_USERNAME=max\n    env_file: \n      - ./env/mongo.env\n  backend:\n    build: ./backend\n    # build:\n    #   context: ./backend\n    #   dockerfile: Dockerfile\n    #   args:\n    #     some-arg: 1\n    ports:\n      - '80:80'\n    volumes: \n      - logs:/app/logs\n      - ./backend:/app\n      - /app/node_modules\n    env_file: \n      - ./env/backend.env\n    depends_on:\n      - mongodb\n  frontend:\n    build: ./frontend\n    ports: \n      - '3000:3000'\n    volumes: \n      - ./frontend/src:/app/src\n    stdin_open: true\n    tty: true\n    depends_on: \n      - backend\n\nvolumes: \n  data:\n  logs:\n"
      },
      {
       "name": "02-finished/env/mongo.env",
@@ -528,7 +528,11 @@ const SECTIONS = [
     "screenshots": [
      {
       "src": "img/s06/p1-up.png",
-      "caption": "docker compose up"
+      "caption": "docker compose up -d --build"
+     },
+     {
+      "src": "img/s06/p1-ps.png",
+      "caption": "docker compose ps: три сервіси mongodb, backend, frontend"
      },
      {
       "src": "img/s06/p1-browser.png",
@@ -592,15 +596,23 @@ const SECTIONS = [
       "code": "# docker compose up тут не підходить, бо треба передати команду\n# --rm щоб контейнер видалився після виконання\ndocker compose run --rm npm init\ndocker compose run --rm npm install express --save\n\nls\nsudo chown -R $USER:$USER .\n"
      }
     ],
-    "commands": "cd 02-node-util\ndocker build -t mynpm .\ndocker run -it -v \"$(pwd)\":/app mynpm init\ndocker run -it -v \"$(pwd)\":/app mynpm install express --save\n\ncd ../03-compose\ndocker compose run --rm npm init",
+    "commands": "cd 02-node-util\ndocker build -t mynpm .\ndocker run -it --rm -v \"$(pwd)\":/app mynpm init -y\ndocker run -it --rm -v \"$(pwd)\":/app mynpm install express --save\nsudo chown -R $USER:$USER .\n\ncd ../03-compose\ndocker compose run --rm npm init -y",
     "screenshots": [
      {
       "src": "img/s07/p1-exec.png",
-      "caption": "docker exec у запущеному контейнері"
+      "caption": "docker exec у запущеному контейнері node-test"
      },
      {
       "src": "img/s07/p1-init.png",
-      "caption": "npm init через utility container, створений package.json"
+      "caption": "Збірка образу mynpm і npm init через utility container"
+     },
+     {
+      "src": "img/s07/p1-install.png",
+      "caption": "npm install express через контейнер, package.json на диску, chown"
+     },
+     {
+      "src": "img/s07/p1-compose.png",
+      "caption": "docker compose run --rm npm init: файл створено від root"
      }
     ],
     "conclusion": "ENTRYPOINT задає команду, а все що після імені образу додається до неї. CMD навпаки замінюється повністю. На Linux файли з контейнера створюються від root — довелось робити chown."
@@ -650,7 +662,7 @@ const SECTIONS = [
      },
      {
       "name": "04-fixed/dockerfiles/php.dockerfile",
-      "code": "FROM php:8.0-fpm-alpine\n \nWORKDIR /var/www/html\n \nCOPY src .\n \nRUN docker-php-ext-install pdo pdo_mysql\n \nRUN addgroup -g 1000 laravel && adduser -G laravel -g laravel -s /bin/sh -D laravel\n\nUSER laravel \n \n# RUN chown -R laravel:laravel ."
+      "code": "FROM php:8.4-fpm-alpine\n# у курсі php:8.0, але новий Laravel без вразливостей потребує 8.2+\n \nWORKDIR /var/www/html\n \nCOPY src .\n \nRUN docker-php-ext-install pdo pdo_mysql\n \nRUN addgroup -g 1000 laravel && adduser -G laravel -g laravel -s /bin/sh -D laravel\n\nUSER laravel \n \n# RUN chown -R laravel:laravel ."
      },
      {
       "name": "04-fixed/dockerfiles/composer.dockerfile",
@@ -661,18 +673,26 @@ const SECTIONS = [
       "code": "server {\n    listen 80;\n    index index.php index.html;\n    server_name localhost;\n    root /var/www/html/public;\n    location / {\n        try_files $uri $uri/ /index.php?$query_string;\n    }\n    location ~ \\.php$ {\n        try_files $uri =404;\n        fastcgi_split_path_info ^(.+\\.php)(/.+)$;\n        fastcgi_pass php:9000;\n        fastcgi_index index.php;\n        include fastcgi_params;\n        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;\n        fastcgi_param PATH_INFO $fastcgi_path_info;\n    }\n}"
      }
     ],
-    "commands": "cd 04-fixed\n# Laravel 9, бо в php:8.0 новіші версії не підуть\ndocker compose run --rm composer create-project --prefer-dist laravel/laravel:^9.0 .\n# у src/.env: DB_HOST=mysql DB_DATABASE=homestead DB_USERNAME=homestead DB_PASSWORD=secret\ndocker compose up -d --build server\ndocker compose run --rm artisan migrate\n# http://localhost:8000",
+    "commands": "cd 04-fixed\nrm src/.gitkeep        # composer ставить проєкт тільки в порожню папку\n# Laravel 9 з курсу новий composer не ставить (пакети з вразливостями),\n# тому php.dockerfile оновив до php:8.4 і ставлю актуальний Laravel\ndocker compose run --rm composer create-project --prefer-dist laravel/laravel .\n# налаштування бази в src/.env (за замовчуванням там sqlite)\nsed -i -E -e 's/^#? *DB_CONNECTION=.*/DB_CONNECTION=mysql/' -e 's/^#? *DB_HOST=.*/DB_HOST=mysql/' -e 's/^#? *DB_PORT=.*/DB_PORT=3306/' -e 's/^#? *DB_DATABASE=.*/DB_DATABASE=homestead/' -e 's/^#? *DB_USERNAME=.*/DB_USERNAME=homestead/' -e 's/^#? *DB_PASSWORD=.*/DB_PASSWORD=secret/' src/.env\ndocker compose up -d --build server\ndocker compose ps\ndocker compose run --rm artisan migrate\n# http://localhost:8000\ndocker compose down",
     "screenshots": [
      {
-      "src": "img/s08/p1-laravel.png",
-      "caption": "Стартова сторінка Laravel: http://localhost:8000"
+      "src": "img/s08/p1-composer.png",
+      "caption": "composer create-project через utility container"
      },
      {
       "src": "img/s08/p1-ps.png",
-      "caption": "docker compose ps"
+      "caption": "docker compose up -d --build server і docker compose ps"
+     },
+     {
+      "src": "img/s08/p1-migrate.png",
+      "caption": "artisan migrate: таблиці створені в MySQL"
+     },
+     {
+      "src": "img/s08/p1-laravel.png",
+      "caption": "Стартова сторінка Laravel: http://localhost:8000"
      }
     ],
-    "conclusion": "Тут два типи контейнерів: застосунок (server, php, mysql) і утиліти (composer, artisan, npm), які запускаються через docker compose run. Код Laravel у папці src підключений bind mount-ом."
+    "conclusion": "Тут два типи контейнерів: застосунок (server, php, mysql) і утиліти (composer, artisan, npm), які запускаються через docker compose run. Код Laravel у папці src підключений bind mount-ом. Laravel 9 з курсу сучасний composer не встановив, бо в його залежностях є відомі вразливості, тому оновив образ PHP до 8.4 і поставив актуальний Laravel 13 — решта конфігурації та сама."
    }
   ],
   "tests": []
@@ -747,7 +767,7 @@ const SECTIONS = [
     "files": [
      {
       "name": "05-ecs-two-containers-node-mongo/docker-compose.yaml",
-      "code": "version: '3.8'\nservices:\n  mongodb:\n    image: 'mongo'\n    volumes:\n      - data:/data/db\n    env_file:\n      - ./env/mongo.env\n  backend:\n    build: ./backend\n    ports:\n      - '80:80'\n    volumes:\n      - ./backend:/app\n      - /app/node_modules\n    env_file:\n      - ./env/backend.env\n    depends_on:\n      - mongodb\n\nvolumes:\n  data:\n"
+      "code": "version: '3.8'\nservices:\n  mongodb:\n    image: 'mongo:5' # версія 5, бо mongoose 5 у backend\n    volumes:\n      - data:/data/db\n    env_file:\n      - ./env/mongo.env\n  backend:\n    build: ./backend\n    ports:\n      - '80:80'\n    volumes:\n      - ./backend:/app\n      - /app/node_modules\n    env_file:\n      - ./env/backend.env\n    depends_on:\n      - mongodb\n\nvolumes:\n  data:\n"
      },
      {
       "name": "05-ecs-two-containers-node-mongo/backend/Dockerfile",
@@ -761,8 +781,12 @@ const SECTIONS = [
     "commands": "cd 05-ecs-two-containers-node-mongo\ndocker compose up -d --build\ncurl localhost/goals\ndocker compose down",
     "screenshots": [
      {
+      "src": "img/s09/p2-ps.png",
+      "caption": "docker compose up і docker compose ps: backend і mongodb"
+     },
+     {
       "src": "img/s09/p2-goals.png",
-      "caption": "GET /goals"
+      "caption": "GET /goals у браузері"
      }
     ],
     "conclusion": "Адресу бази винесли в змінну MONGODB_URL: в compose це mongodb, а в ECS контейнери одного task бачать один одного через localhost."

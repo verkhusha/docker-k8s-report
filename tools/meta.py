@@ -289,7 +289,7 @@ docker compose up -d --build
 docker compose ps
 # http://localhost:3000
 docker compose down       # -v щоб видалити і томи''',
- [('p1-up.png','docker compose up'),('p1-browser.png','Застосунок у браузері')],
+ [('p1-up.png','docker compose up -d --build'),('p1-ps.png','docker compose ps: три сервіси mongodb, backend, frontend'),('p1-browser.png','Застосунок у браузері')],
  'Compose сам створює мережу для всіх сервісів, імена сервісів працюють як адреси. depends_on задає порядок запуску. stdin_open і tty — те саме що -it.')
 
 # ---------- 7 ----------
@@ -299,12 +299,13 @@ add(7, 'p1-npm-utility', 'Utility container для npm',
  ['02-node-util/Dockerfile','02-node-util/commands.txt','03-compose/docker-compose.yaml','03-compose/commands.txt'],
  '''cd 02-node-util
 docker build -t mynpm .
-docker run -it -v "$(pwd)":/app mynpm init
-docker run -it -v "$(pwd)":/app mynpm install express --save
+docker run -it --rm -v "$(pwd)":/app mynpm init -y
+docker run -it --rm -v "$(pwd)":/app mynpm install express --save
+sudo chown -R $USER:$USER .
 
 cd ../03-compose
-docker compose run --rm npm init''',
- [('p1-exec.png','docker exec у запущеному контейнері'),('p1-init.png','npm init через utility container, створений package.json')],
+docker compose run --rm npm init -y''',
+ [('p1-exec.png','docker exec у запущеному контейнері node-test'),('p1-init.png','Збірка образу mynpm і npm init через utility container'),('p1-install.png','npm install express через контейнер, package.json на диску, chown'),('p1-compose.png','docker compose run --rm npm init: файл створено від root')],
  'ENTRYPOINT задає команду, а все що після імені образу додається до неї. CMD навпаки замінюється повністю. На Linux файли з контейнера створюються від root — довелось робити chown.')
 
 # ---------- 8 ----------
@@ -313,14 +314,19 @@ add(8, 'p1-laravel', 'Laravel: Nginx + PHP + MySQL + Composer',
  [('01-added-nginx','сервіс nginx'),('02-composer-and-main-app-containers','php, mysql, composer'),('03-finished','artisan, npm, nginx.dockerfile'),('04-fixed','виправлені права (користувач laravel)')],
  ['04-fixed/docker-compose.yaml','04-fixed/dockerfiles/php.dockerfile','04-fixed/dockerfiles/composer.dockerfile','04-fixed/nginx/nginx.conf'],
  '''cd 04-fixed
-# Laravel 9, бо в php:8.0 новіші версії не підуть
-docker compose run --rm composer create-project --prefer-dist laravel/laravel:^9.0 .
-# у src/.env: DB_HOST=mysql DB_DATABASE=homestead DB_USERNAME=homestead DB_PASSWORD=secret
+rm src/.gitkeep        # composer ставить проєкт тільки в порожню папку
+# Laravel 9 з курсу новий composer не ставить (пакети з вразливостями),
+# тому php.dockerfile оновив до php:8.4 і ставлю актуальний Laravel
+docker compose run --rm composer create-project --prefer-dist laravel/laravel .
+# налаштування бази в src/.env (за замовчуванням там sqlite)
+sed -i -E -e 's/^#? *DB_CONNECTION=.*/DB_CONNECTION=mysql/' -e 's/^#? *DB_HOST=.*/DB_HOST=mysql/' -e 's/^#? *DB_PORT=.*/DB_PORT=3306/' -e 's/^#? *DB_DATABASE=.*/DB_DATABASE=homestead/' -e 's/^#? *DB_USERNAME=.*/DB_USERNAME=homestead/' -e 's/^#? *DB_PASSWORD=.*/DB_PASSWORD=secret/' src/.env
 docker compose up -d --build server
+docker compose ps
 docker compose run --rm artisan migrate
-# http://localhost:8000''',
- [('p1-laravel.png','Стартова сторінка Laravel: http://localhost:8000'),('p1-ps.png','docker compose ps')],
- 'Тут два типи контейнерів: застосунок (server, php, mysql) і утиліти (composer, artisan, npm), які запускаються через docker compose run. Код Laravel у папці src підключений bind mount-ом.')
+# http://localhost:8000
+docker compose down''',
+ [('p1-composer.png','composer create-project через utility container'),('p1-ps.png','docker compose up -d --build server і docker compose ps'),('p1-migrate.png','artisan migrate: таблиці створені в MySQL'),('p1-laravel.png','Стартова сторінка Laravel: http://localhost:8000')],
+ 'Тут два типи контейнерів: застосунок (server, php, mysql) і утиліти (composer, artisan, npm), які запускаються через docker compose run. Код Laravel у папці src підключений bind mount-ом. Laravel 9 з курсу сучасний composer не встановив, бо в його залежностях є відомі вразливості, тому оновив образ PHP до 8.4 і поставив актуальний Laravel 13 — решта конфігурації та сама.')
 
 # ---------- 9 ----------
 add(9, 'p1-single-container', 'Один контейнер: підготовка до деплою',
@@ -343,7 +349,7 @@ add(9, 'p2-multi-container', 'Node + MongoDB (етап ECS)',
 docker compose up -d --build
 curl localhost/goals
 docker compose down''',
- [('p2-goals.png','GET /goals')],
+ [('p2-ps.png','docker compose up і docker compose ps: backend і mongodb'),('p2-goals.png','GET /goals у браузері')],
  'Адресу бази винесли в змінну MONGODB_URL: в compose це mongodb, а в ECS контейнери одного task бачать один одного через localhost.')
 
 add(9, 'p3-atlas-and-frontend', 'MongoDB Atlas і frontend (код курсу)',
