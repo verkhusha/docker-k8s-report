@@ -225,7 +225,7 @@ docker run -d -p 3000:80 --rm --name feedback-app \\
   feedback-node:volumes
 docker logs -f feedback-app
 # міняю pages/feedback.html -> оновлюю сторінку, зміни видно одразу''',
- [('p2-browser.png','Змінена сторінка без перезбірки образу'),('p2-logs.png','docker logs: nodemon перезапускає сервер')],
+ [('p2-browser.png','Змінена сторінка без перезбірки образу'),('p2-logs.png','Запуск контейнера з bind mount (:ro) і анонімними томами')],
  'Bind mount (-v "$(pwd):/app") підміняє папку в контейнері моєю. Щоб не затерти node_modules з образу, додається анонімний том -v /app/node_modules (довший шлях має пріоритет). :ro робить bind mount тільки для читання.')
 
 add(3, 'p3-dockerignore-args-env', '.dockerignore, ARG і ENV',

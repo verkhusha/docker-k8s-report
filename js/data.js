@@ -312,7 +312,7 @@ const SECTIONS = [
      },
      {
       "src": "img/s03/p2-logs.png",
-      "caption": "docker logs: nodemon перезапускає сервер"
+      "caption": "Запуск контейнера з bind mount (:ro) і анонімними томами"
      }
     ],
     "conclusion": "Bind mount (-v \"$(pwd):/app\") підміняє папку в контейнері моєю. Щоб не затерти node_modules з образу, додається анонімний том -v /app/node_modules (довший шлях має пріоритет). :ro робить bind mount тільки для читання."
@@ -482,12 +482,7 @@ const SECTIONS = [
     "conclusion": "Frontend працює в браузері, тому звертається до backend через localhost:80 (опублікований порт), а backend до бази — за іменем контейнера в мережі. Дані бази зберігаються в named volume data."
    }
   ],
-  "tests": [
-   {
-    "src": "img/s05/test1.png",
-    "caption": "Тест розділу 5"
-   }
-  ]
+  "tests": []
  },
  {
   "title": "Docker Compose: Elegant Multi-Container Orchestration",
@@ -611,12 +606,7 @@ const SECTIONS = [
     "conclusion": "ENTRYPOINT задає команду, а все що після імені образу додається до неї. CMD навпаки замінюється повністю. На Linux файли з контейнера створюються від root — довелось робити chown."
    }
   ],
-  "tests": [
-   {
-    "src": "img/s07/test1.png",
-    "caption": "Тест розділу 7"
-   }
-  ]
+  "tests": []
  },
  {
   "title": "A More Complex Setup: A Laravel & PHP Dockerized Project",
@@ -685,12 +675,7 @@ const SECTIONS = [
     "conclusion": "Тут два типи контейнерів: застосунок (server, php, mysql) і утиліти (composer, artisan, npm), які запускаються через docker compose run. Код Laravel у папці src підключений bind mount-ом."
    }
   ],
-  "tests": [
-   {
-    "src": "img/s08/test1.png",
-    "caption": "Тест розділу 8"
-   }
-  ]
+  "tests": []
  },
  {
   "title": "Deploying Docker Containers",
@@ -856,12 +841,7 @@ const SECTIONS = [
     "conclusion": "Так перевірив, що образи для продакшну працюють. Різниця з курсом тільки в тому, де вони запущені: замість ECS — мій комп'ютер, замість Atlas — контейнер mongo."
    }
   ],
-  "tests": [
-   {
-    "src": "img/s09/test1.png",
-    "caption": "Тест розділу 9"
-   }
-  ]
+  "tests": []
  },
  {
   "title": "Docker & Containers — A Summary",
@@ -873,12 +853,7 @@ const SECTIONS = [
   ],
   "notes": "Підсумковий розділ, практичних завдань немає.",
   "practicals": [],
-  "tests": [
-   {
-    "src": "img/s10/test1.png",
-    "caption": "Тест розділу 10"
-   }
-  ]
+  "tests": []
  },
  {
   "title": "Getting Started with Kubernetes",
@@ -1052,12 +1027,7 @@ const SECTIONS = [
     "conclusion": "Selector у deployment і service визначає, які поди їм належать. Liveness probe кожні 10 с робить GET / і перезапускає контейнер, якщо він не відповідає."
    }
   ],
-  "tests": [
-   {
-    "src": "img/s12/test1.png",
-    "caption": "Тест розділу 12"
-   }
-  ]
+  "tests": []
  },
  {
   "title": "Managing Data & Volumes with Kubernetes",
@@ -1203,12 +1173,7 @@ const SECTIONS = [
     "conclusion": "ConfigMap дозволяє міняти налаштування без перезбірки образу."
    }
   ],
-  "tests": [
-   {
-    "src": "img/s13/test1.png",
-    "caption": "Тест розділу 13"
-   }
-  ]
+  "tests": []
  },
  {
   "title": "Kubernetes Networking",
@@ -1362,12 +1327,7 @@ const SECTIONS = [
     "conclusion": "Код frontend виконується в браузері, тому він не знає імен сервісів кластера. Тому запити йдуть на /api того ж nginx, а nginx уже всередині кластера передає їх на tasks-service.default."
    }
   ],
-  "tests": [
-   {
-    "src": "img/s14/test1.png",
-    "caption": "Тест розділу 14"
-   }
-  ]
+  "tests": []
  },
  {
   "title": "Kubernetes — Deployment (AWS EKS)",
@@ -1502,12 +1462,7 @@ const SECTIONS = [
     "conclusion": "Конфігурація майже та сама, що для EKS. Змінились тільки те, що залежить від AWS: сховище (EFS -> hostPath), база (Atlas -> mongo в кластері) і звідки беруться образи."
    }
   ],
-  "tests": [
-   {
-    "src": "img/s15/test1.png",
-    "caption": "Тест розділу 15"
-   }
-  ]
+  "tests": []
  },
  {
   "title": "Roundup & Next Steps",

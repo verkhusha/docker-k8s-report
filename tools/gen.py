@@ -54,7 +54,10 @@ def readf(path):
 out = []
 for n,(title,folder,topics) in SECTIONS.items():
     sec = dict(title=title, topics=topics, notes=SECTION_NOTES.get(n,''), practicals=[],
-               tests=[] if n in (16,) else [dict(src=f'img/s{n:02d}/test1.png', caption=f'Тест розділу {n}')])
+               tests=[dict(src=f'img/s{n:02d}/{t}', caption=f'Тест розділу {n}')
+                      for t in sorted(os.listdir(os.path.join(RP,'img',f's{n:02d}')))
+                      if t.startswith('test') and t.endswith(('.png','.jpg'))]
+                     if os.path.isdir(os.path.join(RP,'img',f's{n:02d}')) else [])
     for i,p in enumerate(by_sec.get(n,[]),1):
         files = [dict(name=f, code=readf(os.path.join(PR,pdir(p),f))) for f in p['show']]
         sec['practicals'].append(dict(
